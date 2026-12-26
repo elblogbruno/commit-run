@@ -1,0 +1,14 @@
+{
+  "name": "commit-run",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler pages dev -c wrangler.jsonc -c ranking/wrangler.jsonc",
+    "test": "node test.mjs && node run.test.mjs && node card/test.mjs",
+    "deploy": "npm test && wrangler deploy -c ranking/wrangler.jsonc && wrangler pages deploy --branch main"
+  },
+  "dependencies": {
+    "fast-png": "^8.0.0",
+    "jpeg-js": "^0.4.4"
+  }
+}

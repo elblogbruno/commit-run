@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8">
+<!-- Genera card/font.js: sirve la carpeta en local, abre esta página y guarda el texto que aparece. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,200..900">
+<pre id="out"></pre>
+<script type="module">
+const LETTERS = ' abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.,…¿?()’áéíóúñàâçèêëîïôùûœ';
+const FONTS = { big: ['850 124px', '0123456789., '], text: ['700 37px', LETTERS], small: ['600 28px', LETTERS] };
+const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+c.width = 200; c.height = 220;
+const fonts = {}, px = [];
+for (const [name, [font, chars]] of Object.entries(FONTS)) {
+  const css = `${font} "Mona Sans"`;
+  await document.fonts.load(css, chars); x.font = css; fonts[name] = {};
+  for (const ch of new Set(chars)) {
+    x.clearRect(0, 0, 200, 220); x.fillText(ch, 40, 150);
+    const d = x.getImageData(0, 0, 200, 220).data; let l = 200, t = 220, r = -1, b = -1;
+    for (let i = 0; i < 44000; i++) if (d[i * 4 + 3] > 8) { const X = i % 200, Y = (i / 200) | 0; l = Math.min(l, X); r = Math.max(r, X); t = Math.min(t, Y); b = Math.max(b, Y); }
+    const w = Math.max(0, r - l + 1), h = Math.max(0, b - t + 1);
+    // [avance, dx, dy, ancho, alto, posición en el atlas]
+    fonts[name][ch] = [+x.measureText(ch).width.toFixed(2), w ? l - 40 : 0, h ? t - 150 : 0, w, h, px.length];
+    for (let Y = 0; Y < h; Y++) for (let X = 0; X < w; X++) px.push(Math.round(d[((t + Y) * 200 + l + X) * 4 + 3] / 17));
+  }
+}
+if (px.length % 2) px.push(0);
+const packed = Uint8Array.from({ length: px.length / 2 }, (_, i) => (px[i * 2] << 4) | px[i * 2 + 1]);
+const z = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+out.textContent = `// Generado por card/make-font.html (Mona Sans, licencia OFL). No editar a mano.\nexport const FONTS = ${JSON.stringify(fonts)};\nexport const ATLAS = '${btoa(String.fromCharCode(...z))}';\n`;
+document.title = 'listo';
+</script>

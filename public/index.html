@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Commit Run: sobrevive al GitHub de cualquiera</title>
+<meta name="description" content="Escribe un usuario de GitHub y vuela en 3D por su historial de contribuciones. Sus commits son torres. Sus días vacíos crían bugs.">
+<meta property="og:title" content="Commit Run: sobrevive al GitHub de cualquiera">
+<meta property="og:description" content="Sus commits son torres. Sus días vacíos crían bugs. ¿Hasta qué año llegas?">
+<meta property="og:image" content="https://commit-run.pages.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://commit-run.pages.dev/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="author" content="elblogbruno, https://brunomoya.com">
+<meta name="theme-color" content="#cfe9f5">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7'%3E%3Crect width='3' height='3' fill='%2340c463'/%3E%3Crect x='4' width='3' height='3' fill='%23216e39'/%3E%3Crect y='4' width='3' height='3' fill='%23cf222e'/%3E%3Crect x='4' y='4' width='3' height='3' fill='%239be9a8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,200..900&display=swap">
+<script defer src="https://umami.brunomoya.com/script.js" data-website-id="70e816a1-a10d-4321-bfed-24052de4b6da" data-domains="commit-run.pages.dev" data-exclude-search="true"></script>
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+<style>
+:root { --ink:#1f2328; --soft:#59636e; --merged:#8250df; --bug:#cf222e; --hud:var(--ink); }
+* { box-sizing:border-box; margin:0; }
+[hidden] { display:none !important; }
+html,body { height:100%; overflow:hidden; background:#cfe9f5; color:var(--ink);
+  font:500 17px/1.4 "Mona Sans",system-ui,sans-serif; }
+canvas#world { position:fixed; inset:0; width:100%; height:100%; touch-action:none; }
+button,input { font:inherit; color:inherit; }
+button { cursor:pointer; border:0; border-radius:8px; padding:12px 18px; background:#fff; font-weight:650; }
+[data-ico]::before { content:''; display:inline-block; width:14px; height:14px; margin-right:8px; vertical-align:-1px; background:currentColor; -webkit-mask:var(--i) center/contain no-repeat; mask:var(--i) center/contain no-repeat; }
+[data-ico][aria-pressed=false] { color:var(--soft) !important; }
+button:focus-visible,input:focus-visible,.address:focus-within { outline:3px solid var(--merged); outline-offset:2px; }
+.primary { background:var(--merged); color:#fff; }
+.primary:hover { background:#6e3fcb; }
+.primary:disabled { opacity:.65; cursor:progress; }
+
+#home { position:fixed; inset:0 0 auto; padding:max(5vh,24px) 20px 0; display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; gap:18px; text-align:center; pointer-events:none; }
+#home > * { pointer-events:auto; }
+.logo { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,1fr); gap:min(.3vw,3px); width:min(820px,92vw); }
+.logo i { aspect-ratio:1; border-radius:18%; background:#ffffff70; }
+h1 { font-weight:750; font-stretch:112%; font-size:clamp(21px,3.2vw,32px); line-height:1.15; text-wrap:balance; max-width:26ch; }
+#home form { display:flex; gap:8px; width:min(520px,100%); }
+.address { flex:1; min-width:0; display:flex; align-items:center; background:#fff; border-radius:8px; padding-left:14px; }
+.address span { color:var(--soft); }
+.address input { flex:1; min-width:0; border:0; background:none; padding:13px 10px 13px 1px; font-weight:650; outline:0; }
+.try { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; }
+.try button { padding:5px 10px; background:#ffffffa8; font-weight:600; font-size:15px; }
+.try button:hover { background:#fff; }
+#error { color:#fff; background:var(--bug); padding:8px 14px; border-radius:8px; font-weight:600; }
+
+#hud { position:fixed; inset:0; padding:max(18px,env(safe-area-inset-top)) 22px; pointer-events:none; color:var(--hud); transition:color .6s; }
+#score { font-weight:850; font-stretch:125%; font-size:clamp(34px,6vw,60px); line-height:1; font-variant-numeric:tabular-nums; }
+#when { font-weight:650; font-size:19px; margin-top:4px; }
+#map { display:block; width:232px; height:56px; margin-top:10px; border-radius:8px; }
+#status { position:absolute; right:22px; top:max(18px,env(safe-area-inset-top)); text-align:right; font-weight:650; }
+#mult { font-weight:850; font-stretch:125%; font-size:30px; line-height:1.2; }
+#toast { position:absolute; left:50%; translate:-50% 0; top:30%; width:max-content; max-width:92vw; text-align:center; font-weight:750; font-stretch:112%; font-size:clamp(17px,2.4vw,25px); line-height:1.3; padding:9px 18px; border-radius:10px; background:#fff; color:var(--ink); opacity:0; text-wrap:balance; white-space:pre-line; }
+#toast.show { animation:toast var(--t,1.1s) ease-out; }
+@keyframes toast { 0% { opacity:0; transform:scale(.8); } 12%,75% { opacity:1; transform:none; } 100% { opacity:0; } }
+#skip { position:fixed; left:50%; translate:-50% 0; bottom:max(24px,env(safe-area-inset-bottom)); background:#fff; } #skip:hover { background:#f3eefc; }
+#corner { position:fixed; right:16px; bottom:max(16px,env(safe-area-inset-bottom)); display:flex; gap:6px; }
+#corner button, #credit, #lang { padding:8px 12px; font-size:14px; font-weight:650; background:#ffffffd0; border:0; border-radius:8px; color:var(--ink); }
+#corner button:hover, #credit:hover, #lang:hover { background:#fff; }
+#foot { position:fixed; left:16px; bottom:max(16px,env(safe-area-inset-bottom)); display:flex; flex-wrap:wrap; gap:6px; }
+a { color:inherit; } a:focus-visible, select:focus-visible { outline:3px solid var(--merged); outline-offset:2px; }
+#credit { text-decoration:none; } #credit u { text-underline-offset:3px; }
+#rankBox { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; background:#f3eefc; border-radius:8px; padding:12px 14px; }
+#rankText { flex:1 1 240px; font-weight:650; } #rankNote { flex-basis:100%; color:var(--soft); font-size:13px; } #rankNote:empty { display:none; }
+#rankGo { background:#fff; padding:10px 15px; } #rankGo:hover { background:#e6dafb; }
+dialog { margin:auto; width:min(520px,calc(100vw - 32px)); max-height:min(88vh,760px); border:0; border-radius:14px; padding:24px; color:var(--ink); }
+dialog::backdrop { background:#1f232880; }
+dialog header { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+dialog h2 { font-weight:800; font-stretch:112%; font-size:28px; }
+dialog button { background:#eef1f4; } dialog button:hover { background:#e0e6eb; }
+#tabs { display:flex; gap:6px; margin-bottom:12px; } #tabs button { padding:8px 14px; font-size:15px; overflow:hidden; text-overflow:ellipsis; } #tabs [aria-pressed=true] { background:var(--ink); color:#fff; }
+#list { list-style:none; padding:0; min-height:120px; }
+#list button { display:grid; grid-template-columns:26px 34px 1fr auto; align-items:center; gap:10px; width:100%; padding:8px 10px; background:none; text-align:left; font-weight:500; }
+#list li { display:flex; align-items:center; border-radius:8px; } #list .mine { background:#f3eefc; }
+#list .give { display:block; width:auto; flex:none; margin-right:8px; padding:9px 13px; background:#fff; font-weight:650; font-size:15px; text-align:center; } #list .give:hover { background:#e6dafb; } #list img { width:34px; height:34px; border-radius:50%; background:#ebedf0; }
+#list .n { font-weight:850; font-stretch:125%; color:var(--soft); } #list b { font-weight:700; } #list .who { min-width:0; overflow-wrap:anywhere; } #list .who span { display:block; color:var(--soft); font-size:14px; }
+#list .pts { font-weight:850; font-stretch:115%; font-size:19px; font-variant-numeric:tabular-nums; }
+#account { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; font-size:14px; color:var(--soft); } #account button { padding:8px 12px; font-size:14px; } #account p { flex:1 1 100%; }
+#shareBox .primary { width:100%; padding:15px; font-size:18px; font-weight:750; margin-bottom:12px; } #shareBox .primary, #shareBox .primary:hover { background:var(--merged); }
+#nets { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; } #nets button { display:grid; justify-items:center; gap:7px; padding:13px 4px 10px; font-size:14px; } #nets svg { width:26px; height:26px; }
+#copies { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0 12px; } #copies [hidden] + button { grid-column:1/-1; }
+#shareNote { font-size:14px; line-height:1.4; color:var(--soft); min-height:2.8em; } #shareNote.done { color:#1a7f37; font-weight:650; }
+#openBoard { background:#fff; } #openBoard:hover { background:#f3eefc; }
+.made { font-size:14px; color:var(--soft); }
+
+.controls { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 20px; list-style:none; padding:0; font-size:15px; font-weight:600; }
+.controls li { display:flex; align-items:center; gap:7px; transition:opacity .3s; }
+.controls .done { opacity:.3; }
+kbd { font:700 14px/1 "Mona Sans",sans-serif; display:inline-grid; place-items:center; min-width:30px; height:30px; padding:0 8px; background:#fff; color:var(--ink); border-radius:6px; box-shadow:0 3px 0 #aeb8c2; }
+.controls svg { width:34px; height:34px; }
+#hints { position:absolute; left:50%; translate:-50% 0; bottom:22px; width:max-content; max-width:92vw; background:#fff; color:var(--ink); border-radius:10px; padding:11px 18px 13px; }
+#pausePanel { position:fixed; inset:0; display:grid; place-items:center; padding:16px; background:#1f232866; }
+#pausePanel > div { background:#fff; border-radius:14px; padding:28px; display:grid; gap:22px; justify-items:center; }
+#pausePanel h2 { font-weight:800; font-stretch:112%; font-size:28px; }
+
+#slot { position:absolute; left:20px; bottom:max(20px,env(safe-area-inset-bottom)); display:flex; align-items:center; gap:14px; padding:0; background:none; color:var(--hud); text-align:left; pointer-events:auto; touch-action:none; }
+.icon { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; width:84px; padding:9px; background:#fff; border:4px solid #db61a2; border-radius:14px; }
+.icon i { aspect-ratio:1; border-radius:20%; background:#ebedf0; }
+#slot.ready .icon { animation:ready .7s ease-in-out infinite alternate; }
+@keyframes ready { to { transform:scale(1.09); } }
+#slotText b { display:block; font-weight:800; font-stretch:112%; font-size:19px; line-height:1.2; }
+#slotText span { display:block; font-weight:600; font-size:15px; }
+#slotText kbd { margin-top:7px; }
+#fx { display:grid; gap:7px; justify-items:end; margin-top:10px; font-size:14px; font-weight:700; }
+#fx div { width:124px; } #fx s { display:block; height:6px; margin-top:3px; border-radius:3px; background:#db61a2; transform-origin:right; }
+
+#over { position:fixed; inset:0; display:grid; place-items:center; overflow:auto; padding:16px; background:#1f232866; }
+#over > div { width:min(660px,100%); background:#fff; color:var(--ink); border-radius:14px; padding:clamp(18px,3.5vw,30px); display:grid; gap:16px; }
+#over h2 { font-weight:800; font-stretch:112%; font-size:clamp(22px,3.6vw,31px); line-height:1.14; text-wrap:balance; }
+#rivalry { font-weight:650; color:var(--merged); }
+#card { width:100%; height:auto; display:block; border:1px solid #d1d9e0; border-radius:8px; }
+.actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.actions button { padding:15px 10px; } #again, #share, #resume { font-weight:750; font-size:18px; }
+.actions button:not(.primary) { background:#eef1f4; } .actions button:not(.primary):hover { background:#e0e6eb; }
+#pausePanel .actions { width:min(380px,100%); } #resume { grid-column:1/-1; } #restart, #quit, #pausePanel [data-sound] { padding:12px 10px; }
+#share { background:#e6dafb; color:#4a2499; } #share:hover { background:#d9c8f8; }
+#cont { grid-column:1/-1; padding:11px 10px; background:#eef1f4; } #cont:hover { background:#e0e6eb; }
+.links { display:flex; flex-wrap:wrap; gap:0 4px; margin:-6px -10px; }
+.links button { padding:10px; background:none; color:var(--soft); font-size:15px; } .links button:hover { background:#eef1f4; color:var(--ink); } #other { margin-left:auto; }
+@media (max-width:1100px) { #hud:not([hidden]) ~ #corner [data-sound] { display:none; } }
+@media (max-width:640px) { .icon { width:72px; } #foot { bottom:62px; justify-content:center; right:16px; } #corner { left:16px; justify-content:center; } #hud:not([hidden]) ~ #corner { left:auto; flex-direction:column; align-items:stretch; } #slotText { max-width:130px; } .controls { gap:8px 14px; } .controls svg { width:28px; height:28px; } #hints { bottom:118px; padding:7px 14px; } }
+@media (max-width:480px) { [data-ico]::before { margin-right:6px; } #go, #openBoard, .actions button { padding-inline:6px; } #go, #openBoard { white-space:nowrap; } #home form { flex-wrap:wrap; } .address { flex:1 0 100%; } #go { flex:2; } #openBoard { flex:1; } dialog { padding:18px; } dialog h2 { font-size:23px; } #nets { gap:6px; } #nets button { font-size:13px; padding-inline:0; } #copies button { padding:12px 6px; font-size:15px; } #list .mine { flex-wrap:wrap; } #list .give { flex:1 0 100%; margin:0 8px 8px; width:auto; max-width:calc(100% - 16px); } .links { gap:0; margin-inline:-5px; } .links button { padding-inline:5px; font-size:13px; } }
+@media (max-height:640px) { #homeControls { display:none; } }
+@media (max-height:560px) { #home { gap:9px; padding-top:12px; } .logo { width:min(380px,60vw); } }
+@media (prefers-reduced-motion:reduce) { #toast.show { animation-timing-function:step-end; } #slot.ready .icon { animation:none; } }
+</style>
+</head>
+<body>
+<canvas id="world" aria-label="Commit Run"></canvas>
+
+<main id="home">
+  <div class="logo" role="img" aria-label="Commit Run"></div>
+  <h1 id="tagline"></h1>
+  <form id="form">
+    <label class="address"><span>github.com/</span>
+      <input id="user" name="u" maxlength="39" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub" required></label>
+    <button class="primary" id="go" data-ico="play"></button>
+    <button type="button" id="openBoard" data-ico="cup" hidden></button>
+  </form>
+  <p id="error" role="alert" hidden></p>
+  <div class="try" id="try"><span id="tryLabel"></span></div>
+  <ul class="controls" id="homeControls"></ul>
+</main>
+
+<div id="hud" hidden>
+  <div id="score">0</div><div id="when"></div>
+  <canvas id="map" width="464" height="112" aria-hidden="true"></canvas>
+  <div id="status"><div id="mult"></div><div id="shields"></div><div id="fx"></div></div>
+  <div id="toast" role="status"></div>
+  <ul class="controls" id="hints"></ul>
+  <button id="slot" hidden><span class="icon"></span><span id="slotText"></span></button>
+</div>
+<footer id="foot">
+  <a id="credit" href="https://brunomoya.com/?utm_source=commit-run&amp;utm_medium=juego&amp;utm_campaign=portada" target="_blank" rel="noopener"><span class="by"></span> elblogbruno, <u>brunomoya.com</u></a>
+  <select id="lang"></select>
+</footer>
+<button id="skip" data-ico="skip" hidden></button>
+<div id="corner"><button id="pause" data-ico="pause" hidden></button><button id="xmas" data-ico="tree" hidden></button><button data-sound="music" data-ico="music"></button><button data-sound="sfx" data-ico="sfx"></button></div>
+
+<section id="pausePanel" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden><div>
+  <h2 id="pauseTitle"></h2>
+  <ul class="controls" id="pauseControls"></ul>
+  <div class="actions">
+    <button class="primary" id="resume" data-ico="play"></button>
+    <button id="restart" data-ico="again"></button>
+    <button id="quit" data-ico="user"></button>
+    <button data-sound="music" data-ico="music"></button><button data-sound="sfx" data-ico="sfx"></button>
+  </div>
+</div></section>
+
+<section id="over" role="dialog" aria-modal="true" aria-labelledby="cause" hidden><div>
+  <h2 id="cause"></h2>
+  <p id="rivalry" hidden></p>
+  <canvas id="card" width="1200" height="630" role="img"></canvas>
+  <div id="rankBox" hidden><p id="rankText" role="status"></p><button id="rankGo"></button><small id="rankNote"></small></div>
+  <div class="actions">
+    <button class="primary" id="again" data-ico="again"></button>
+    <button id="share" data-ico="share"></button>
+    <button id="cont" data-ico="flag"></button>
+  </div>
+  <div class="links">
+    <button id="dare" data-ico="aim"></button>
+    <button id="save" data-ico="save"></button>
+    <button id="other" data-ico="user"></button>
+  </div>
+  <p class="made"><span class="by"></span> <a href="https://brunomoya.com/?utm_source=commit-run&amp;utm_medium=juego&amp;utm_campaign=resultado" target="_blank" rel="noopener">elblogbruno, brunomoya.com</a></p>
+</div></section>
+<dialog id="shareBox" aria-labelledby="shareTitle">
+  <header><h2 id="shareTitle"></h2><button id="closeShare"></button></header>
+  <button class="primary" id="send" hidden></button>
+  <div id="nets"></div>
+  <div id="copies"><button id="copyImage"></button><button id="copyLink"></button></div>
+  <p id="shareNote" role="status"></p>
+</dialog>
+<dialog id="board" aria-labelledby="boardTitle">
+  <header><h2 id="boardTitle"></h2><button id="closeBoard"></button></header>
+  <div id="tabs"></div>
+  <ol id="list"></ol>
+  <div id="account"></div>
+</dialog>
+<script type="module" src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+node_modules
+.wrangler
+.dev.vars
+# cachés y registros del vídeo
+.hyperframes
+*.log
+# borradores de publicaciones
+brag-output/share-copy*

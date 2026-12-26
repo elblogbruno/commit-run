@@ -1,0 +1,8 @@
+{
+  "name": "commit-run",
+  "pages_build_output_dir": "./public",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": { "GITHUB_CLIENT_ID": "Ov23lipB1vF1tWpPxCFj" },
+  "durable_objects": { "bindings": [{ "name": "RANKING", "class_name": "Ranking", "script_name": "commit-run-ranking" }] }
+}

@@ -1,0 +1,11 @@
+{
+  // Worker sin dirección pública: solo lo llama la web a través del enlace RANKING.
+  "name": "commit-run-ranking",
+  "main": "index.js",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "RANKING", "class_name": "Ranking" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ranking"] }],
+  "observability": { "enabled": true }
+}

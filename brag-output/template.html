@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="__LANG__">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=1920, height=1080"><title>Commit Run</title>
+<script src="assets/gsap.min.js"></script>
+<style>
+@font-face { font-family:"Mona Sans"; src:url(assets/mona.woff2) format("woff2"); font-weight:200 900; font-stretch:75% 125%; }
+* { box-sizing:border-box; margin:0; }
+body { background:#0d1117; font-family:"Mona Sans",sans-serif; }
+#root { position:relative; width:100%; height:100%; overflow:hidden; background:#0d1117; }
+.clip, .shot, .shot video, canvas { position:absolute; inset:0; width:100%; height:100%; }
+.shot video { object-fit:cover; }
+/* rótulos de la carrera: siempre abajo a la izquierda, fuera de la trayectoria de la nave */
+.scrim { position:absolute; inset:auto 0 0 0; height:37%; background:linear-gradient(to top, #0d1117f0 0%, #0d1117c8 48%, #0d111770 76%, #0d111700 100%); }
+.say { position:absolute; left:104px; bottom:84px; color:#fff; }
+.line { display:block; width:max-content; font-weight:850; font-stretch:115%; font-size:124px; line-height:1.06; letter-spacing:-.02em; white-space:nowrap; }
+.mask { display:block; overflow:hidden; padding:8px 0 20px; margin:-8px 0 -20px; }
+.small { font-weight:600; font-stretch:100%; font-size:60px; line-height:1.2; letter-spacing:-.005em; }
+.cmd { font-size:148px; }
+.caret { display:inline-block; width:.52em; height:.82em; margin-left:.1em; background:#a371f7; vertical-align:-.07em; }
+#scrim-bugs, #scrim-box, #scrim-sudo, #scrim-push, #scrim-crash { height:52%; }
+/* objeto: misma casilla rosa y mismos iconos 7x7 que el juego */
+#slot { position:absolute; right:104px; bottom:92px; width:312px; height:312px; display:grid; grid-template-columns:repeat(7,1fr); gap:7px; padding:30px; background:#fff; border:14px solid #db61a2; border-radius:48px; }
+#slot i { display:block; border-radius:20%; background:#ebedf0; }
+/* gráfico */
+#g-title { position:absolute; left:104px; top:66px; color:#1f2328; }
+#g-title .line { font-size:112px; font-weight:850; }
+#g-count { position:absolute; right:104px; top:82px; text-align:right; color:#1f2328; }
+#g-count b { display:block; font-size:92px; font-weight:850; font-stretch:112%; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+#g-count span { display:block; margin-top:10px; font-size:36px; font-weight:600; color:#59636e; }
+/* final */
+#ask { position:absolute; left:0; right:0; top:648px; text-align:center; color:#fff; }
+#ask .line, #url .line { margin:0 auto; }
+#ask .line { font-size:88px; font-weight:750; font-stretch:108%; }
+#url { position:absolute; left:0; right:0; top:816px; text-align:center; color:#56d364; }
+#url .line { font-size:64px; font-weight:700; font-stretch:105%; letter-spacing:0; }
+#by { position:absolute; left:0; right:0; top:924px; text-align:center; color:#e6edf3; }
+#by .line { margin:0 auto; font-size:44px; font-weight:600; font-stretch:100%; letter-spacing:0; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080" data-duration="__DUR__" data-fps="60">
+__VIDEOS__
+  <section id="s-graph" class="clip" data-start="0" data-duration="__H1__" data-track-index="3">
+    <canvas id="graph" width="1920" height="1080"></canvas>
+    <div id="g-title"><span class="line">__TITLE__</span></div>
+    <div id="g-count"><b id="num">0</b><span id="g-label">__COUNT__</span></div>
+  </section>
+__SAYS__
+  <section id="s-slot" class="clip" data-start="__SLOT__" data-duration="__SLOTDUR__" data-track-index="5"><div id="slot"></div></section>
+  <section id="s-end" class="clip" data-start="__FIN__" data-duration="__ENDDUR__" data-track-index="3">
+    <canvas id="logo" width="1920" height="1080"></canvas>
+    <div id="ask"><span class="mask"><span class="line" id="ask-l">__ASK__</span></span></div>
+    <div id="url"><span class="mask"><span class="line" id="url-l">commit-run.pages.dev</span></span></div>
+    <div id="by"><span class="mask"><span class="line" id="by-l">__BY__ elblogbruno, brunomoya.com</span></span></div>
+  </section>
+  <audio id="music" src="assets/music.wav" data-start="0" data-duration="__DUR__" data-track-index="10" data-volume="0.62"></audio>
+  <audio id="fx" src="assets/sfx.wav" data-start="0" data-duration="__DUR__" data-track-index="11" data-volume="0.5"></audio>
+</div>
+<script>
+const D = __DATA__, B = 60 / 132, BAR = 4 * B, H1 = 2 * BAR, BOX = 6 * BAR + 2 * B, CR = 9 * BAR + 3 * B, FIN = 12 * BAR;
+const tl = gsap.timeline({ paused: true }), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k;
+const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+// 1. Todos los años a la vez; al final la cámara cae justo en la semana donde empieza la toma cenital del juego.
+const g = document.getElementById('graph').getContext('2d'), num = document.getElementById('num');
+const NORMAL = ['#ebedf0', '#9be9a8', '#40c463', '#30a14e', '#216e39'], SPOOKY = ['#ebedf0', '#ffee4a', '#ffc501', '#fe9600', '#8a3b00'];
+const COLS = 3, ROWS = Math.ceil(D.years.length / COLS), P = 10.4, YH = Math.min(152, 730 / ROWS), GX = 104, GW = (1712 - 53 * P) / 2, GY = 306;
+const total = D.weeks.length, sums = []; D.weeks.reduce((a, w, i) => (sums[i] = a + w.n), 0);
+const spot = i => { const w = D.weeks[i], k = D.years.indexOf(w.y); return [GX + (k % COLS) * GW + w.c * P, GY + Math.floor(k / COLS) * YH]; };
+function drawGraph(t) {
+  const fill = clamp((t - .12) / 2.25), shown = (1 - (1 - fill) ** 1.7) * total, z = clamp((t - (H1 - .95)) / .95), k = z ** 3.2;
+  // celda del gráfico → celda del circuito visto desde arriba
+  const sx = Math.exp(mix(0, Math.log(D.cell[0] / P), k)), sy = Math.exp(mix(0, Math.log(D.cell[1] / P), k));
+  const [fx, fy] = spot(D.focus), cx = fx + D.sub * P, cy = fy + 3.5 * P, e = k === 0 ? 0 : 1 - (1 / sx - P / D.cell[0]) / (1 - P / D.cell[0]);
+  const ox = mix(960, cx, clamp(e)), oy = mix(540, cy, clamp(e));
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = `rgb(${mix(246, 245, k)},${mix(248, 245, k)},${mix(250, 239, k)})`; g.fillRect(0, 0, 1920, 1080);
+  g.setTransform(sx, 0, 0, sy, 960 - ox * sx, 540 - oy * sy);
+  g.font = '650 23px "Mona Sans"'; g.fillStyle = `rgba(89,99,110,${clamp(1 - z * 2.5)})`;
+  D.years.forEach((y, i) => g.fillText(y, GX + (i % COLS) * GW, GY + Math.floor(i / COLS) * YH - 9));
+  const gap = mix(1.8, .5, k);
+  if (z < .7) { g.fillStyle = NORMAL[0]; g.beginPath(); D.years.forEach((y, i) => { for (let c = 0; c < 53; c++) for (let d = 0; d < 7; d++) g.rect(GX + (i % COLS) * GW + c * P, GY + Math.floor(i / COLS) * YH + d * P, P - gap, P - gap); }); g.fill(); }
+  for (let i = 0; i < total; i++) {
+    const w = D.weeks[i], [x, y] = spot(i), age = clamp((shown - i) / 14);
+    if ((x - ox) * sx > 1100 || (x - ox) * sx < -1300 || (y - oy) * sy > 700 || (y + 7 * P - oy) * sy < -700) continue;
+    for (let d = 0; d < 7; d++) {
+      const l = +w.l[d], grow = l && age > 0 && age < 1 ? 1 + .5 * Math.sin(age * Math.PI) : 1, s = (P - gap) * grow;
+      g.fillStyle = (w.h[d] === '1' ? SPOOKY : NORMAL)[age > 0 ? l : 0]; g.beginPath(); g.roundRect(x + (P - gap - s) / 2, y + d * P + (P - gap - s) / 2, s, s, mix(1.8, .5, k)); g.fill();
+    }
+  }
+  num.textContent = Math.round(fill >= 1 ? D.total : sums[Math.max(0, Math.min(total - 1, Math.floor(shown)))] ?? 0).toString().replace(/\B(?=(\d{3})+$)/g, D.sep);
+}
+const c1 = { t: 0 }; tl.fromTo(c1, { t: 0 }, { t: H1, duration: H1, ease: 'none', onUpdate: () => drawGraph(c1.t) }, 0);
+tl.to(['#g-title', '#g-count'], { opacity: 0, duration: .3, ease: 'power2.in' }, H1 - .8);
+
+// 2-5. Carrera
+const cut = (id, t, d, a, b) => tl.fromTo(id, { scale: a }, { scale: b, duration: d, ease: 'power2.out' }, t);
+cut('#v-torres', 4 * BAR, .5, 1.12, 1); cut('#v-bugs', 5 * BAR, .5, 1.12, 1); cut('#v-cajas', 6 * BAR, .5, 1.12, 1); cut('#v-sudo', 7 * BAR, .5, 1.12, 1); cut('#v-push', 8 * BAR, .5, 1.12, 1); // beat-locked: cada corte cae en compás
+tl.fromTo('#v-choque', { scale: 1.1 }, { scale: 1, duration: .5, ease: 'power2.out' }, 9 * BAR);
+tl.to('#v-choque', { scale: 1.14, duration: FIN - CR, ease: 'power1.out' }, CR); // beat-locked: 17,727 s
+tl.fromTo('#v-choque', { filter: 'saturate(1) brightness(1)' }, { filter: 'saturate(.35) brightness(.8)', duration: .5, ease: 'power2.out' }, CR + .05);
+const rise = (id, t, d = .42) => tl.fromTo(id, { yPercent: 118, y: 24 }, { yPercent: 0, y: 0, duration: d, ease: 'power4.out' }, t);
+for (const s of D.says) {
+  tl.fromTo(`#scrim-${s.id}`, { opacity: 0 }, { opacity: 1, duration: .3 }, s.t - .1);
+  s.lines.forEach((l, i) => rise(`#l-${s.id}-${i}`, s.t + i * .1));
+}
+for (const c of D.cmds) {
+  const el = document.getElementById(`c-${c.id}`), o = { n: 0 }, d = c.text.length * c.k;
+  tl.fromTo(o, { n: 0 }, { n: c.text.length, duration: d, ease: `steps(${c.text.length})`, onUpdate: () => { el.textContent = c.text.slice(0, Math.round(o.n)); } }, c.t + .02);
+  tl.fromTo(`#scrim-${c.id}`, { opacity: .7 }, { opacity: 1, duration: .3 }, c.t); rise(`#p-${c.id}`, c.t + B); // beat-locked: el objeto se activa en el segundo tiempo
+}
+
+// Ruleta: gira al coger la caja, cae en sudo al compás siguiente y desaparece al usarse
+const ICONS = D.icons, names = Object.keys(ICONS), slot = document.getElementById('slot'), cells = Array.from({ length: 49 }, () => slot.appendChild(document.createElement('i')));
+const showIcon = t => { const p = t >= 8 * BAR ? 'push' : t >= 7 * BAR ? 'sudo' : names[Math.floor((t - BOX) * 14) % names.length], [c, map] = ICONS[p], bits = map.replaceAll(' ', ''); cells.forEach((e, i) => { e.style.background = bits[i] === '1' ? c : '#ebedf0'; }); };
+const c5 = { t: BOX }; tl.fromTo(c5, { t: BOX }, { t: 9 * BAR, duration: 9 * BAR - BOX, ease: 'none', onUpdate: () => showIcon(c5.t) }, BOX);
+tl.fromTo(slot, { scale: .3, opacity: 0 }, { scale: 1, opacity: 1, duration: .3, ease: 'back.out(2)' }, BOX); // beat-locked
+for (const t of [7 * BAR, 8 * BAR]) { tl.fromTo(slot, { scale: 1.22, opacity: 1 }, { scale: 1, opacity: 1, duration: .3, ease: 'power3.out', immediateRender: false }, t); tl.to(slot, { scale: 1.35, opacity: 0, duration: .22, ease: 'power2.in' }, t + B); }
+
+// 6. Rótulo: la nave cruza la pantalla y enciende las celdas
+const L = document.getElementById('logo').getContext('2d'), LOGO = D.logo, LC = LOGO[0].length, S = 28, GX0 = -8, NX = Math.ceil(1936 / S) + 1, NY = Math.ceil(1080 / S), LX = Math.round((NX - LC) / 2), LY = 10;
+const GREEN = ['#2ea043', '#39d353', '#56d364', '#3fb950'];
+function drawLogo(t) {
+  const front = mix(-3, NX + 12, clamp(t / .95)), beat = t < 2 * BAR ? Math.exp(-(t % B) * 7) : t < 2 * BAR + 1.5 ? Math.exp(-(t - 2 * BAR) * 3) : 0; // las celdas del fondo laten con el bombo
+  L.fillStyle = '#0d1117'; L.fillRect(0, 0, 1920, 1080);
+  for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+    const on = LOGO[y - LY]?.[x - LX] === '1', near = y >= LY - 1 && y <= LY + 7 && x >= LX - 1 && x <= LX + LC, age = (front - x) / 5, k = clamp(age), low = y > 21 && y < 36, h = hash(x, y);
+    const px = GX0 + x * S, py = y * S - 8;
+    if (on && k > 0) { const p = 1 + .55 * Math.sin(k * Math.PI), s = (S - 4) * p; L.globalAlpha = 1; L.fillStyle = k < .5 ? '#d2a8ff' : GREEN[Math.floor(h * 4)]; L.beginPath(); L.roundRect(px + (S - 4 - s) / 2, py + (S - 4 - s) / 2, s, s, 5); L.fill(); }
+    else { L.globalAlpha = low || near ? .5 : 1; L.fillStyle = '#161b22'; L.beginPath(); L.roundRect(px, py, S - 4, S - 4, 5); L.fill();
+      if (!near && !low && h > .8 && k > 0) { L.globalAlpha = k * (.16 + .5 * beat * hash(y, x)); L.fillStyle = '#26a641'; L.fill(); } }
+  }
+  L.globalAlpha = 1;
+  const sx = GX0 + front * S + 40, sy = 372 - 40 * Math.sin(clamp(t / .95) * Math.PI);
+  L.save(); L.translate(sx, sy); L.rotate(-.12 * Math.cos(clamp(t / .95) * Math.PI)); L.scale(1.5, 1.5);
+  for (const [c, p] of [['#8250df', [[90, 0], [-60, -62], [-28, 0]]], ['#6639ba', [[90, 0], [-28, 0], [-46, 34]]], ['#a371f7', [[90, 0], [-46, 34], [-70, 50]]]]) { L.fillStyle = c; L.beginPath(); p.forEach(([a, b], i) => i ? L.lineTo(a, b) : L.moveTo(a, b)); L.fill(); }
+  L.restore();
+}
+const c6 = { t: 0 }; tl.fromTo(c6, { t: 0 }, { t: 5, duration: 5, ease: 'none', onUpdate: () => drawLogo(c6.t) }, FIN);
+rise('#ask-l', FIN + 3 * B, .5); rise('#url-l', FIN + 4 * B, .5); rise('#by-l', FIN + 5 * B, .5); // beat-grid
+
+document.fonts.load('850 100px "Mona Sans"').then(() => document.fonts.ready).then(() => {
+  for (const l of document.querySelectorAll('.line')) { const size = parseFloat(getComputedStyle(l).fontSize); if (l.offsetWidth > 1712) l.style.fontSize = Math.floor(size * 1712 / l.offsetWidth) + 'px'; }
+  drawGraph(0); drawLogo(0); showIcon(BOX); window.__timelines['main'] = tl; });
+</script>
+</body>
+</html>
